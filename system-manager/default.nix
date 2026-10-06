@@ -32,7 +32,12 @@
 #
 #      nixarch.packages.pacman = config.nixusb.archPackages;
 #      nixarch.packages.aur = config.nixusb.aurPackages;
-{ lib, config, pkgs, ... }:
+{
+  lib,
+  config,
+  pkgs,
+  ...
+}:
 let
   cfg = config.nixusb;
 
@@ -46,7 +51,10 @@ let
   missing = lib.filter (t: !(resolves t)) nixpkgsOnly;
 in
 {
-  imports = [ ../modules/options.nix ../modules/packages.nix ];
+  imports = [
+    ../modules/options.nix
+    ../modules/packages.nix
+  ];
 
   config = {
     environment.etc = lib.mkIf cfg.enable {
@@ -67,7 +75,8 @@ in
       }
     ];
 
-    environment.systemPackages =
-      map (t: lib.getAttrFromPath (path t.nixpkgs) pkgs) (lib.filter resolves nixpkgsOnly);
+    environment.systemPackages = map (t: lib.getAttrFromPath (path t.nixpkgs) pkgs) (
+      lib.filter resolves nixpkgsOnly
+    );
   };
 }

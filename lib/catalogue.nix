@@ -33,7 +33,10 @@
 {
   tools = {
     inspection = {
-      packages.usbutils = { arch = "usbutils"; nixpkgs = "usbutils"; };
+      packages.usbutils = {
+        arch = "usbutils";
+        nixpkgs = "usbutils";
+      };
       summary = "ask a USB device what it is";
       detail = ''
         lsusb enumerates what is attached to the bus and, with -v, walks each device's full

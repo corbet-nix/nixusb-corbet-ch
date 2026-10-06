@@ -19,7 +19,12 @@
 # gates only the udev projection of the device inventory. The package layer has its own gate
 # (`nixusb.tools.*.enable`, on by default), independent of whether a host also wants stable device
 # names.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.nixusb;
   path = name: lib.splitString "." name;
@@ -44,7 +49,8 @@ in
       }
     ];
 
-    environment.systemPackages =
-      map (n: lib.getAttrFromPath (path n) pkgs) (lib.filter resolves cfg.packageNames);
+    environment.systemPackages = map (n: lib.getAttrFromPath (path n) pkgs) (
+      lib.filter resolves cfg.packageNames
+    );
   };
 }

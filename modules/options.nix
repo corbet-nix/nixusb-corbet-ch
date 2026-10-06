@@ -93,7 +93,8 @@ let
 
   # A device's identity key. Serial-less devices key on vendor:product alone, which is what makes
   # the ambiguity check below possible: two of them collapse to the same key.
-  identityKey = device:
+  identityKey =
+    device:
     "${device.vendorId}:${device.productId}"
     + lib.optionalString (device.serial != null) ":${device.serial}";
 
@@ -104,9 +105,9 @@ let
   # Serial-less entries sharing a vendor:product are mutually ambiguous EVEN IF only one is declared
   # here, because a second identical unit plugged in later would match the same rule. We can only
   # catch the declared case, so we do.
-  seriallessByModel = lib.groupBy
-    ({ device, ... }: "${device.vendorId}:${device.productId}")
-    (builtins.filter ({ device, ... }: device.serial == null) deviceList);
+  seriallessByModel = lib.groupBy ({ device, ... }: "${device.vendorId}:${device.productId}") (
+    builtins.filter ({ device, ... }: device.serial == null) deviceList
+  );
 
   ambiguousModels = lib.filterAttrs (_: entries: builtins.length entries > 1) seriallessByModel;
 
@@ -116,13 +117,15 @@ let
 
   # One match rule per device. `ACTION!="remove"` keeps the stamp off teardown events, where the
   # attributes we match on may already be gone.
-  mkIdentityRule = name: device:
+  mkIdentityRule =
+    name: device:
     let
       matchers = [
         ''ACTION!="remove"''
         ''ATTRS{idVendor}=="${device.vendorId}"''
         ''ATTRS{idProduct}=="${device.productId}"''
-      ] ++ lib.optional (device.serial != null) ''ATTRS{serial}=="${device.serial}"'';
+      ]
+      ++ lib.optional (device.serial != null) ''ATTRS{serial}=="${device.serial}"'';
 
       assignments = [
         ''ENV{NIXUSB_NAME}="${name}"''
@@ -136,17 +139,20 @@ let
   # A single USB device routinely creates several nodes in one subsystem — a sound card alone brings
   # controlC*, pcmC*D*p, pcmC*D*c — so a flat symlink would have them overwrite each other
   # non-deterministically. udev supports subdirectories in SYMLINK; %k keeps the kernel name inside.
-  mkSymlinkRules = name: device:
-    map
-      (subsystem: lib.concatStringsSep ", " [
+  mkSymlinkRules =
+    name: device:
+    map (
+      subsystem:
+      lib.concatStringsSep ", " [
         ''ACTION!="remove"''
         ''ENV{NIXUSB_NAME}=="${name}"''
         ''SUBSYSTEM=="${subsystem}"''
         ''SYMLINK+="usb/by-name/${name}/%k"''
-      ])
-      device.symlinkSubsystems;
+      ]
+    ) device.symlinkSubsystems;
 
-  rulesFor = { name, device }:
+  rulesFor =
+    { name, device }:
     [ (mkIdentityRule name device) ] ++ (mkSymlinkRules name device);
 
   generatedRules = lib.concatStringsSep "\n" (
@@ -169,99 +175,109 @@ in
     '';
 
     devices = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.submodule ({ name, ... }: {
-        options = {
-          vendorId = lib.mkOption {
-            type = hex4;
-            example = "03f0";
-            description = ''
-              USB vendor ID, four lowercase hex digits, no `0x` prefix — exactly as the kernel
-              reports it in `ATTRS{idVendor}` and as `lsusb` prints it before the colon.
+      type = lib.types.attrsOf (
+        lib.types.submodule (
+          { name, ... }: {
+            options = {
+              vendorId = lib.mkOption {
+                type = hex4;
+                example = "03f0";
+                description = ''
+                  USB vendor ID, four lowercase hex digits, no `0x` prefix — exactly as the kernel
+                  reports it in `ATTRS{idVendor}` and as `lsusb` prints it before the colon.
 
-              Read it with `lsusb`, or for a device you can already see:
-              `udevadm info -q property /sys/class/sound/cardN | grep ID_VENDOR_ID`.
-            '';
-          };
+                  Read it with `lsusb`, or for a device you can already see:
+                  `udevadm info -q property /sys/class/sound/cardN | grep ID_VENDOR_ID`.
+                '';
+              };
 
-          productId = lib.mkOption {
-            type = hex4;
-            example = "06be";
-            description = ''
-              USB product ID, four lowercase hex digits, no `0x` prefix — `ATTRS{idProduct}`, and
-              the half of `lsusb`'s ID field after the colon.
-            '';
-          };
+              productId = lib.mkOption {
+                type = hex4;
+                example = "06be";
+                description = ''
+                  USB product ID, four lowercase hex digits, no `0x` prefix — `ATTRS{idProduct}`, and
+                  the half of `lsusb`'s ID field after the colon.
+                '';
+              };
 
-          serial = lib.mkOption {
-            type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9._:-]+");
-            default = null;
-            example = "C1V51706C2";
-            description = ''
-              The device's USB serial (`ATTRS{serial}` / `ID_SERIAL_SHORT`), or `null` for a device
-              that reports none.
+              serial = lib.mkOption {
+                type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9._:-]+");
+                default = null;
+                example = "C1V51706C2";
+                description = ''
+                  The device's USB serial (`ATTRS{serial}` / `ID_SERIAL_SHORT`), or `null` for a device
+                  that reports none.
 
-              A serial is what makes identity HOST-INDEPENDENT: the device resolves to the same
-              nixusb name whichever machine and whichever port it is plugged into. Set it whenever
-              the device has one.
+                  A serial is what makes identity HOST-INDEPENDENT: the device resolves to the same
+                  nixusb name whichever machine and whichever port it is plugged into. Set it whenever
+                  the device has one.
 
-              Leaving it `null` is supported but narrows identity to vendorId:productId, so it can
-              only ever name ONE such device. Declaring two serial-less devices with the same
-              vendorId:productId is a build-time error.
-            '';
-          };
+                  Leaving it `null` is supported but narrows identity to vendorId:productId, so it can
+                  only ever name ONE such device. Declaring two serial-less devices with the same
+                  vendorId:productId is a build-time error.
+                '';
+              };
 
-          description = lib.mkOption {
-            type = lib.types.str;
-            default = "";
-            example = "HyperX Cloud III S Wireless headset";
-            description = ''
-              Human-readable description of the physical device. Documentation only — nothing
-              matches on it. Worth filling in: this table is the fleet's inventory of what is
-              actually plugged in where, and a bare VID:PID ages badly.
-            '';
-          };
+              description = lib.mkOption {
+                type = lib.types.str;
+                default = "";
+                example = "HyperX Cloud III S Wireless headset";
+                description = ''
+                  Human-readable description of the physical device. Documentation only — nothing
+                  matches on it. Worth filling in: this table is the fleet's inventory of what is
+                  actually plugged in where, and a bare VID:PID ages badly.
+                '';
+              };
 
-          tags = lib.mkOption {
-            type = lib.types.listOf (lib.types.strMatching "[a-z0-9][a-z0-9-]*");
-            default = [ ];
-            example = [ "audio" "headset" ];
-            description = ''
-              Free-form consumer tags, exported at runtime as a colon-separated `ENV{NIXUSB_TAGS}`
-              and readable at eval time by any module that wants a subset of the inventory
-              (e.g. every device tagged `audio`).
+              tags = lib.mkOption {
+                type = lib.types.listOf (lib.types.strMatching "[a-z0-9][a-z0-9-]*");
+                default = [ ];
+                example = [
+                  "audio"
+                  "headset"
+                ];
+                description = ''
+                  Free-form consumer tags, exported at runtime as a colon-separated `ENV{NIXUSB_TAGS}`
+                  and readable at eval time by any module that wants a subset of the inventory
+                  (e.g. every device tagged `audio`).
 
-              nixusb assigns no meaning to any tag — consumers define their own vocabulary.
-            '';
-          };
+                  nixusb assigns no meaning to any tag — consumers define their own vocabulary.
+                '';
+              };
 
-          symlinkSubsystems = lib.mkOption {
-            type = lib.types.listOf (lib.types.strMatching "[a-z0-9_-]+");
-            default = [ ];
-            example = [ "sound" "tty" ];
-            description = ''
-              Kernel subsystems for which to additionally create stable symlinks under
-              `/dev/usb/by-name/<name>/`, one per device node, keeping the kernel name as the leaf
-              (so a sound card yields `/dev/usb/by-name/<name>/controlC1`, `.../pcmC1D0p`, ...).
+              symlinkSubsystems = lib.mkOption {
+                type = lib.types.listOf (lib.types.strMatching "[a-z0-9_-]+");
+                default = [ ];
+                example = [
+                  "sound"
+                  "tty"
+                ];
+                description = ''
+                  Kernel subsystems for which to additionally create stable symlinks under
+                  `/dev/usb/by-name/<name>/`, one per device node, keeping the kernel name as the leaf
+                  (so a sound card yields `/dev/usb/by-name/<name>/controlC1`, `.../pcmC1D0p`, ...).
 
-              Empty by default: most consumers want `ENV{NIXUSB_NAME}` and never touch a path. Set
-              this only for a consumer that genuinely needs a filesystem path it can open.
-            '';
-          };
+                  Empty by default: most consumers want `ENV{NIXUSB_NAME}` and never touch a path. Set
+                  this only for a consumer that genuinely needs a filesystem path it can open.
+                '';
+              };
 
-          host = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
-            default = null;
-            example = "laptop";
-            description = ''
-              The host this device is normally attached to, if it has a usual home. Documentation
-              only — nixusb never enforces it, and a device with a serial resolves correctly
-              wherever it actually is. Records intent so a fleet-wide inventory reads sensibly.
-            '';
-          };
-        };
+              host = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                example = "laptop";
+                description = ''
+                  The host this device is normally attached to, if it has a usual home. Documentation
+                  only — nixusb never enforces it, and a device with a serial resolves correctly
+                  wherever it actually is. Records intent so a fleet-wide inventory reads sensibly.
+                '';
+              };
+            };
 
-        config.description = lib.mkDefault name;
-      }));
+            config.description = lib.mkDefault name;
+          }
+        )
+      );
       default = { };
       description = ''
         The host's USB device inventory, keyed by the stable name you want each device known by.
@@ -318,9 +334,11 @@ in
         assertion = duplicateKeys == { };
         message = ''
           nixusb.devices declares the same USB identity more than once:
-          ${lib.concatStringsSep "\n" (lib.mapAttrsToList
-            (key: entries: "  ${key} — declared as: ${lib.concatMapStringsSep ", " (e: e.name) entries}")
-            duplicateKeys)}
+          ${lib.concatStringsSep "\n" (
+            lib.mapAttrsToList (
+              key: entries: "  ${key} — declared as: ${lib.concatMapStringsSep ", " (e: e.name) entries}"
+            ) duplicateKeys
+          )}
 
           Each physical device must appear exactly once. If these really are separate units of the
           same model, give each one its `serial` so they can be told apart.
@@ -330,9 +348,11 @@ in
         assertion = ambiguousModels == { };
         message = ''
           nixusb.devices declares more than one device with no `serial` sharing a vendorId:productId:
-          ${lib.concatStringsSep "\n" (lib.mapAttrsToList
-            (model: entries: "  ${model} — ${lib.concatMapStringsSep ", " (e: e.name) entries}")
-            ambiguousModels)}
+          ${lib.concatStringsSep "\n" (
+            lib.mapAttrsToList (
+              model: entries: "  ${model} — ${lib.concatMapStringsSep ", " (e: e.name) entries}"
+            ) ambiguousModels
+          )}
 
           Without a serial these are indistinguishable to udev, so they would non-deterministically
           claim each other's NIXUSB_NAME depending on enumeration order — the exact class of bug

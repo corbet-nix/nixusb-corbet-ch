@@ -141,6 +141,83 @@ paste. It is deliberately **not** a live auto-detector — the inventory is a ha
 belongs in the config, reviewed like any other, not re-derived on every boot. Review the output:
 the generated names are guesses from the USB product string.
 
+## Consuming nixusb (consumer path — no consumers yet)
+
+No module consumes nixusb yet; the inventory, both projections, and the checks
+are proven, but nothing reads `nixusb.devices` in this family. When a module
+does, this is the shape — import the plane, declare the inventory, read it
+defensively:
+
+```nix
+# flake.nix (consumer side)
+{
+  inputs.nixusb.url = "git+https://git.corbet.ch/corbet-nix/nixusb-corbet-ch?allRefs=1";
+
+  outputs = { self, nixpkgs, nixusb, ... }: {
+    nixosConfigurations.example-host = nixpkgs.lib.nixosSystem {
+      modules = [ nixusb.nixosModules.default ./configuration.nix ];
+    };
+  };
+}
+```
+
+```nix
+# configuration.nix (NixOS)
+imports = [ inputs.nixusb.nixosModules.default ];
+
+nixusb = {
+  enable = true;
+  devices = {
+    hyperx = {
+      vendorId = "03f0";
+      productId = "06be";
+      serial = "C1V51706C2";
+      description = "HyperX Cloud III S Wireless headset";
+      tags = [ "audio" "headset" ];
+    };
+  };
+};
+```
+
+System-manager hosts import `nixusb.systemManagerModules.default` instead; the
+inventory block is identical, only the projection differs (see table below). A
+sibling module that needs the inventory reads it the way `nixusb.devices`
+stays optional — never assuming the input is composed:
+
+```nix
+let devices = config.nixusb.devices or { };
+    audio = lib.filterAttrs (_: d: builtins.elem "audio" d.tags) devices;
+in ...
+```
+
+## Outputs and planes
+
+| Output | Provides |
+|---|---|
+| `nixosModules.nixusb` / `.default` | The inventory plus the NixOS projection onto `services.udev.extraRules` (`modules/`) |
+| `systemManagerModules.nixusb` / `.default` | The same inventory projected onto `environment.etc."udev/rules.d/70-nixusb-by-name.rules"` (`system-manager/`) |
+| `apps.detect-devices` | `nix run .#detect-devices`: prints a reviewable `nixusb.devices` block for the machine in front of you |
+| `checks` | Eval-time regression tests (`nix flake check`): rule rendering both directions, both planes |
+
+Both planes import the same `modules/options.nix`, so the inventory and its
+assertions are defined exactly once.
+
+## Options
+
+`nixusb.enable` projects the inventory onto udev; the inventory itself is
+readable whether or not it is set. Each `nixusb.devices.<name>` takes
+`vendorId` / `productId` (four lowercase hex digits each), optional `serial`
+(`null` means identified by model alone), `description` (documentation only),
+`tags` (exported as colon-separated `ENV{NIXUSB_TAGS}`), `symlinkSubsystems`
+(stable paths under `/dev/usb/by-name/<name>/`, empty by default), and `host`
+(documentation only). Names must match `[A-Za-z0-9][A-Za-z0-9_-]*` — enforced
+by assertion, since the name lands verbatim in a udev rule. `nixusb.tools`
+selects the domain's own tooling by group (`inspection`, on by default: lsusb
+via `usbutils`); read-only resolution the backends consume is
+`nixusb.packageNames`, `.archPackages`, `.aurPackages`, `.unavailableOnArch`,
+and the internal `nixusb.rules` / `nixusb.want`. Full descriptions live on the
+options themselves in `modules/options.nix` and `modules/packages.nix`.
+
 ## Checks
 
 `nix flake check` runs pure evaluation checks — no VM, no host, nothing that acts on a machine.

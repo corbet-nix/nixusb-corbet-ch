@@ -31,8 +31,9 @@ let
 
   enabledGroups = lib.filter (g: cfg.tools.${g}.enable) toolGroups;
 
-  selectedEntries =
-    lib.unique (lib.concatMap (g: withName catalogue.tools.${g}.packages) enabledGroups);
+  selectedEntries = lib.unique (
+    lib.concatMap (g: withName catalogue.tools.${g}.packages) enabledGroups
+  );
 
   mkToolOption = group: {
     enable = lib.mkOption {
