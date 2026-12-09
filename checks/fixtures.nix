@@ -93,7 +93,7 @@ let
     hyperx = {
       vendorId = "03f0";
       productId = "06be";
-      serial = "C1V51706C2";
+      serial = "EXAMPLE001";
       description = "HyperX Cloud III S Wireless headset";
       tags = [
         "audio"
@@ -137,12 +137,12 @@ let
     one = {
       vendorId = "03f0";
       productId = "06be";
-      serial = "C1V51706C2";
+      serial = "EXAMPLE001";
     };
     two = {
       vendorId = "03f0";
       productId = "06be";
-      serial = "C1V51706C2";
+      serial = "EXAMPLE001";
     };
   } { nixusb.enable = true; };
 

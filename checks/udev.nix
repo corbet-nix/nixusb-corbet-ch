@@ -21,7 +21,7 @@
 [
   {
     name = "serial-bearing device matches on its serial";
-    ok = lib.hasInfix ''ATTRS{serial}=="C1V51706C2"'' rules;
+    ok = lib.hasInfix ''ATTRS{serial}=="EXAMPLE001"'' rules;
   }
   {
     name = "every declared device gets its NIXUSB_NAME stamped";

@@ -33,9 +33,10 @@
 # ── IDENTITY, AND WHEN IT IS AMBIGUOUS ──────────────────────────────────────────────────────────
 #
 # A USB device is identified by `vendorId:productId`, optionally narrowed by `serial`. Many devices
-# ship a real serial (a HyperX Cloud III S reports C1V51706C2; a DisplayLink dock reports
-# GWCD00161000515) and are then identifiable no matter which host or port they are plugged into —
-# which is exactly what lets a device MOVE between machines and still resolve to the same name.
+# ship a real serial (for example, a USB audio device may report a serial like EXAMPLE001) and are
+# then identifiable no matter which host or port they are plugged into — which is exactly what lets
+# a device MOVE between machines and still resolve to the same name. Fixtures and examples must use
+# an obviously fake serial such as EXAMPLE001, never a real one.
 #
 # Plenty of devices ship none (a Shure MV5C reports no serial at all). Those are identifiable only
 # by vendorId:productId, which is fine while exactly one such device exists — and silently wrong the
@@ -203,7 +204,7 @@ in
               serial = lib.mkOption {
                 type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9._:-]+");
                 default = null;
-                example = "C1V51706C2";
+                example = "EXAMPLE001";
                 description = ''
                   The device's USB serial (`ATTRS{serial}` / `ID_SERIAL_SHORT`), or `null` for a device
                   that reports none.
@@ -296,7 +297,7 @@ in
           hyperx = {
             vendorId = "03f0";
             productId = "06be";
-            serial = "C1V51706C2";
+            serial = "EXAMPLE001";
             description = "HyperX Cloud III S Wireless headset";
             tags = [ "audio" ];
           };
