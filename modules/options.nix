@@ -10,8 +10,8 @@
 # have the same devices plugged in. Anything that hardcodes one of those names is a latent bug.
 #
 # This is the same failure class nixgpu's `stable-device-paths` module solved for DRM (root-caused
-# 2026-07-24 on a production single-GPU cluster, then hit for real 2026-07-29 when a DisplayLink
-# dock's `evdi` module took card1 and moved an RX 6800 to card2). nixusb is the USB-side sibling:
+# on a single-GPU cluster, then hit again when a DisplayLink dock's `evdi` module took card1 and
+# moved the discrete GPU to card2). nixusb is the USB-side sibling:
 # same doctrine, different bus. nixgpu's schema is DRM-specific (`hasRenderNode`, `vramMiB`,
 # `bus = pci|platform`) and deliberately not generalized — this module does not extend it, it
 # mirrors its shape for devices identified by USB VID/PID/serial instead of PCI vendor id.
