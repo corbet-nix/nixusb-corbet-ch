@@ -15,7 +15,7 @@
 #
 # Layout: shared evaluators and fixtures live in ./fixtures.nix (single source, explicit plain
 # arguments, no `_module.args`); each property group below defines only its own expectation list
-# (`./udev.nix`, `./resolve.nix`, `./policy.nix`, `./backends.nix`, in that order). This file is
+# (`./udev.nix`, `./resolve.nix`, `./policy.nix`, `./backends.nix`, `./home-manager.nix`, in that order). This file is
 # thin assembly: concatenate in the original order and force at eval. No assertion moved, weakened,
 # or duplicated; the package-layer split (resolve/policy/backends) mirrors the sibling nixfs repo.
 {
@@ -23,6 +23,7 @@
   nixpkgs,
   nixusbModule,
   systemManagerModule,
+  homeManagerModule,
   systemManagerLib ? null,
 }:
 let
@@ -34,6 +35,7 @@ let
       pkgs
       nixusbModule
       systemManagerModule
+      homeManagerModule
       ;
   };
 
@@ -80,7 +82,29 @@ let
       ;
   };
 
-  allExpectations = expectations ++ resolveExpectations ++ policyExpectations ++ backendExpectations;
+  homeManagerExpectations = import ./home-manager.nix {
+    inherit lib;
+    inherit (fixtures)
+      hmEnabled
+      hmDisabled
+      hmAmbiguous
+      hmSlashName
+      hmPkg
+      hmPkgOff
+      fixture
+      enabled
+      disabled
+      rules
+      failedAssertions
+      ;
+  };
+
+  allExpectations =
+    expectations
+    ++ resolveExpectations
+    ++ policyExpectations
+    ++ backendExpectations
+    ++ homeManagerExpectations;
 
   failures = builtins.filter (e: !e.ok) allExpectations;
   report = lib.concatMapStringsSep "\n" (f: "  - ${f.name}") failures;

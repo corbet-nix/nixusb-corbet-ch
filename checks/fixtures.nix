@@ -11,6 +11,7 @@
   pkgs,
   nixusbModule,
   systemManagerModule,
+  homeManagerModule,
 }:
 let
   # Evaluate the NixOS module standalone. `services.udev.extraRules` is stubbed as a plain option so
@@ -89,6 +90,36 @@ let
       ];
     };
 
+  # Same idea, for the Home Manager plane (`home-manager/default.nix`): it imports the SAME
+  # `../modules/options.nix`/`../modules/packages.nix` the other planes do and publishes the rules
+  # under `programs.nixusb.rules` instead of a system path. Stubbing `home.packages` and
+  # `programs.nixusb.rules` evaluates the REAL `homeManagerModule` at the same near-zero pure-eval
+  # cost, without a real Home Manager evaluation -- matching how the system-manager plane above is
+  # stubbed rather than run through its real engine.
+  evalNixusbHomeManager =
+    devices: extra:
+    lib.evalModules {
+      specialArgs = { inherit pkgs; };
+      modules = [
+        homeManagerModule
+        {
+          options.home.packages = lib.mkOption {
+            type = lib.types.listOf lib.types.package;
+            default = [ ];
+          };
+          # `programs.nixusb.rules` is deliberately NOT stubbed here: the Home Manager plane
+          # declares it itself (home-manager/default.nix), and redeclaring it in this stub is a
+          # duplicate-declaration error at eval.
+          options.assertions = lib.mkOption {
+            type = lib.types.listOf lib.types.unspecified;
+            default = [ ];
+          };
+        }
+        ({ ... }: { nixusb.devices = devices; })
+        extra
+      ];
+    };
+
   fixture = {
     hyperx = {
       vendorId = "03f0";
@@ -118,6 +149,30 @@ let
   rules = enabled.config.nixusb.rules;
 
   smEnabled = evalNixusbSystemManager fixture { nixusb.enable = true; };
+
+  hmEnabled = evalNixusbHomeManager fixture { nixusb.enable = true; };
+  hmDisabled = evalNixusbHomeManager fixture { nixusb.enable = false; };
+
+  hmAmbiguous = evalNixusbHomeManager {
+    mic-a = {
+      vendorId = "14ed";
+      productId = "1010";
+    };
+    mic-b = {
+      vendorId = "14ed";
+      productId = "1010";
+    };
+  } { nixusb.enable = true; };
+
+  hmSlashName = evalNixusbHomeManager {
+    "my/cam" = {
+      vendorId = "1234";
+      productId = "5678";
+    };
+  } { nixusb.enable = true; };
+
+  hmPkg = evalNixusbHomeManager { } { };
+  hmPkgOff = evalNixusbHomeManager { } { nixusb.tools.inspection.enable = false; };
 
   # Collect the messages of assertions that actually FAILED, the way a NixOS build would.
   failedAssertions = cfg: map (a: a.message) (builtins.filter (a: !a.assertion) cfg.assertions);
@@ -238,6 +293,13 @@ in
   inherit
     evalNixusb
     evalNixusbSystemManager
+    evalNixusbHomeManager
+    hmEnabled
+    hmDisabled
+    hmAmbiguous
+    hmSlashName
+    hmPkg
+    hmPkgOff
     fixture
     enabled
     disabled

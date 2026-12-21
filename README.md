@@ -104,7 +104,7 @@ prevents is two devices non-deterministically claiming each other's name.
 
 ## Planes
 
-Both planes import the same `modules/options.nix` and `modules/packages.nix`, so the inventory, its
+All planes import the same `modules/options.nix` and `modules/packages.nix`, so the inventory, its
 assertions, and the package catalogue are shared. Only the projection and the package backend
 differ.
 
@@ -112,6 +112,10 @@ differ.
 |---|---|---|
 | NixOS | `nixosModules.default` | `services.udev.extraRules` |
 | Arch / CachyOS (system-manager) | `systemManagerModules.default` | `environment.etc."udev/rules.d/70-nixusb-by-name.rules"` |
+| Home Manager | `homeManagerModules.default` | publishes `nixusb.rules` as `programs.nixusb.rules`; installs nixpkgs-only tools into `home.packages` |
+
+Home Manager cannot write `/etc/udev/rules.d`, so its rules are published as data for a host
+wrapper to consume and only entries with no Arch package are installed from nixpkgs.
 
 The udev rules are not retroactive on first apply: existing device nodes keep the identity they
 were or were not already given. Replug the device, or reload and trigger udev:
@@ -234,16 +238,17 @@ The flake exposes these outputs. `apps`, `checks`, and `formatter` are generated
 |---|---|
 | `nixosModules.nixusb`, `nixosModules.default` | Inventory, assertions, package layer, and the NixOS udev projection. |
 | `systemManagerModules.nixusb`, `systemManagerModules.default` | The same inventory and package layer with the system-manager projection and Arch package backend. |
+| `homeManagerModules.nixusb`, `homeManagerModules.default` | The same inventory and package layer with the Home Manager publication described above. |
 | `apps.<system>.detect-devices` | `nix run .#detect-devices`: prints a reviewable `nixusb.devices` block for the current machine. |
 | `checks.<system>.purity` | Pure evaluation checks, described below. |
 | `formatter.<system>` | `nixfmt-rfc-style`. |
 
-There are no `packages`, `lib`, or `homeManagerModules` outputs.
+There are no `packages` or `lib` outputs.
 
 ## Checks and tests
 
 `checks.<system>.purity` is a single derivation produced by `checks/default.nix`. It evaluates the
-modules with `lib.evalModules` and collects expectations from four files. If any expectation
+modules with `lib.evalModules` and collects expectations from five files. If any expectation
 fails, evaluation throws with the names of the failures; otherwise it builds a small derivation
 that records the number of checks passed. No VM or host action is involved.
 
@@ -253,6 +258,7 @@ that records the number of checks passed. No VM or host action is involved.
 | `checks/resolve.nix` | 7 | `lib/resolve.nix` channel partitioning using fixtures with repository, AUR, and nixpkgs-only entries. |
 | `checks/policy.nix` | 4 | The real catalogue through `modules/packages.nix`: every entry has a nixpkgs name that exists, default selection yields `usbutils`, and disabling the group yields nothing. |
 | `checks/backends.nix` | 9 | The real NixOS and Arch backends: NixOS installs `usbutils`, the package layer is independent of `nixusb.enable`, and the Arch backend publishes `archPackages` while installing nothing from nixpkgs for the current catalogue. |
+| `checks/home-manager.nix` | 6 | The Home Manager plane: published rules byte-identical to the NixOS plane's, gated publication with the inventory still readable, the package layer independent of `nixusb.enable` with anti-shadowing, and the shared assertions firing on this plane. |
 
 `nix flake check` evaluates and builds these checks. Continuous integration selects the same work
 through `.ci/ccid.toml`: the `verify` job runs the `native` and `list` checks on pushes to `main`,

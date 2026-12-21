@@ -108,6 +108,9 @@
       systemManagerModules.nixusb = import ./system-manager/default.nix;
       systemManagerModules.default = self.systemManagerModules.nixusb;
 
+      homeManagerModules.nixusb = import ./home-manager/default.nix;
+      homeManagerModules.default = self.homeManagerModules.nixusb;
+
       apps = forAllSystems (system: {
         detect-devices = {
           type = "app";
@@ -122,6 +125,7 @@
           inherit nixpkgs;
           nixusbModule = self.nixosModules.nixusb;
           systemManagerModule = self.systemManagerModules.nixusb;
+          homeManagerModule = self.homeManagerModules.nixusb;
           systemManagerLib = system-manager.lib;
         }
       );
